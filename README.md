@@ -1,171 +1,113 @@
-# Ex.No.10_-Miniproject-in-Unity
+# Ex.No: 10  Implementation of 2D/3D game - Obstacles Game
 
-## Aim
+### AIM: 
+To develop a 2D game in Unity where the player must jump over obstacles to survive and score points.
 
-To design and implement a Snake Game in Unity where the player controls a snake to collect food, increase its length, and avoid collisions.
-
-## Software Requirements
-
-Unity Hub & Unity Editor 
-
-Visual Studio / VS Code (for scripting)
-
-C# Programming Language
-
-## Algorithm / Steps
-
-1.Create Scene:
-
-Open Unity and create a new 2D project.
-
-Set up a background grid or play area using sprites.
-
-2.Create the Snake Head:
-
-Add a Sprite object and name it “SnakeHead”.
-
-3.Attach a Rigidbody2D (set to Kinematic) and a BoxCollider2D.
-
-Create Food Prefab:
-
-Add another sprite for food (like a small square).
-
-Attach a Collider2D and mark it as “Is Trigger”.
-
-Make it a prefab named “FoodPrefab”.
-
-4.Scripting the Snake:
-
-Write a C# script for controlling snake movement, growth, and collision detection.
-
-Add food spawning logic.
-
-5.Game Logic:
-
-When the snake eats food, a new segment is added.
-
-If the snake collides with itself or the border, the game restarts or ends.
-
-6.Add UI Elements:
-
-Display score using UI → Text (TMP).
-
-Add “Game Over” message with a Restart button.
-
-7.Test and Debug:
-
-Run the game in Play Mode.
-
-Verify that movement, food collection, and game-over logic work smoothly.
-
-## C# Script: SnakeController.cs
+### Algorithm:
 ```
-using System.Collections.Generic;
+1.Create a new 2D Unity project.
+2.Add a Player GameObject (e.g., a square or character sprite).
+3.Add a Ground GameObject and ensure it has a BoxCollider2D with the tag "ground".
+4.Add an Obstacle (Spike) GameObject with its own collider.
+5.Create and attach a PlayerScript to the Player for jump control.
+6.Create and attach SpikeGenerator and SpikeScript to handle obstacle spawning and movement.
+7.In the PlayerScript, use Rigidbody2D and input handling to make the player jump when grounded.
+8.In the SpikeGenerator, spawn spikes periodically at a fixed speed.
+9.In the SpikeScript, move the spikes from right to left and generate new ones as they pass.
+10.Test the scene and ensure collision detection and jumping mechanics work properly.
+```  
+### Program:
+
+### PlayerScript.cs
+```
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
-public class SnakeController : MonoBehaviour
+public class PlayerScript : MonoBehaviour
 {
-    public float moveSpeed = 5f;
-    public Transform segmentPrefab;
-    public int initialSize = 3;
+    public float JumpForce;
+    [SerializeField] bool isGrounded = false;
+    Rigidbody2D RB;
 
-    private Vector2 direction = Vector2.right;
-    private List<Transform> segments;
-
-    void Start()
+    private void Awake()
     {
-        segments = new List<Transform>();
-        segments.Add(this.transform);
-
-        for (int i = 1; i < initialSize; i++)
-        {
-            Grow();
-        }
+        RB = GetComponent<Rigidbody2D>();
     }
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.W)) direction = Vector2.up;
-        else if (Input.GetKeyDown(KeyCode.S)) direction = Vector2.down;
-        else if (Input.GetKeyDown(KeyCode.A)) direction = Vector2.left;
-        else if (Input.GetKeyDown(KeyCode.D)) direction = Vector2.right;
-    }
-
-    void FixedUpdate()
-    {
-        for (int i = segments.Count - 1; i > 0; i--)
+        if (Input.GetKeyDown(KeyCode.Space) && isGrounded)
         {
-            segments[i].position = segments[i - 1].position;
+            RB.AddForce(Vector2.up * JumpForce, ForceMode2D.Impulse);
+            isGrounded = false;
         }
-
-        this.transform.position = new Vector3(
-            Mathf.Round(this.transform.position.x) + direction.x,
-            Mathf.Round(this.transform.position.y) + direction.y,
-            0.0f
-        );
     }
 
-    public void Grow()
+    private void OnCollisionEnter2D(Collision2D collision)
     {
-        Transform segment = Instantiate(segmentPrefab);
-        segment.position = segments[segments.Count - 1].position;
-        segments.Add(segment);
-    }
-
-    private void OnTriggerEnter2D(Collider2D other)
-    {
-        if (other.tag == "Food")
+        if (collision.gameObject.CompareTag("ground"))
         {
-            Grow();
-            Destroy(other.gameObject);
-        }
-        else if (other.tag == "Wall" || other.tag == "Tail")
-        {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            isGrounded = true;
         }
     }
 }
+
 ```
 
-C# Script: FoodSpawner.cs
+## SpikeGenerator.cs
+
 ```
 using UnityEngine;
 
-public class FoodSpawner : MonoBehaviour
+public class SpikeGenerator : MonoBehaviour
 {
-    public GameObject foodPrefab;
-    public BoxCollider2D gridArea;
+    public GameObject spike;
+    public float MinSpeed;
+    public float MaxSpeed;
+    public float CurrentSpeed;
 
-    void Start()
+    void Awake()
     {
-        SpawnFood();
+        CurrentSpeed = MinSpeed;
+        GenerateSpike();
     }
 
-    public void SpawnFood()
+    public void GenerateSpike()
     {
-        Bounds bounds = gridArea.bounds;
-        float x = Mathf.Round(Random.Range(bounds.min.x, bounds.max.x));
-        float y = Mathf.Round(Random.Range(bounds.min.y, bounds.max.y));
-        Instantiate(foodPrefab, new Vector3(x, y, 0.0f), Quaternion.identity);
+        GameObject SpikeIns = Instantiate(spike, transform.position, transform.rotation);
+        SpikeIns.GetComponent<SpikeScript>().spikeGenerator = this;
+    }
+}
+```
+## SpikeScript.cs
+
+```
+using UnityEngine;
+
+public class SpikeScript : MonoBehaviour
+{
+    public SpikeGenerator spikeGenerator;
+
+    void Update()
+    {
+        transform.Translate(Vector2.left * spikeGenerator.CurrentSpeed * Time.deltaTime);
+    }
+
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (collision.gameObject.CompareTag("nextLine"))
+        {
+            spikeGenerator.GenerateSpike();
+        }
     }
 }
 
-Inspector Setup
-
-SnakeHead: Attach SnakeController script.
-
-FoodSpawner: Attach FoodSpawner script and assign grid area.
-
-Tags: Add tags Food, Wall, and Tail.
-
-UI: Add a score text and Game Over panel.
 ```
-## Output
 
-![dc7a04d2-82cb-4483-856e-c8befb2a93de](https://github.com/user-attachments/assets/bd3b3896-4ea2-4a75-854f-cfbd6b79fa64)
+### Output:
+<img width="1919" height="1056" alt="image" src="https://github.com/user-attachments/assets/f107f4b3-bc14-4617-ae1e-f8ca7cc34b80" />
 
 
-Result
 
-Successfully developed a Snake Game in Unity where the snake moves, grows on eating food, and restarts upon collision.
+### Result:
+Thus, the Jumping from Obstacles Game was successfully developed and executed using Unity.
+
